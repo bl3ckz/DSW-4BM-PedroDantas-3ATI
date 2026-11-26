@@ -1,0 +1,35 @@
+import "dotenv/config";
+import express from "express";
+import cors from "cors";
+import routes from "./routes/index.js";
+import admin from "./routes/admin.js";
+import { errorHandler } from "./middlewares/errorHandler.js";
+const app = express();
+app.set("trust proxy", 1);
+const origins = (process.env.CORS_ORIGIN || "http://localhost:5173").split(",").map((origin) => origin.trim()).filter(Boolean);
+app.use(cors({ origin(origin, callback) { callback(null, !origin || origins.includes(origin)); } }));
+app.use((req, res, next) => {
+	res.setHeader("X-Content-Type-Options", "nosniff");
+	res.setHeader("X-Frame-Options", "DENY");
+	res.setHeader("Referrer-Policy", "no-referrer");
+	next();
+});
+app.use(express.json({ limit: "100kb" }));
+const authAttempts = new Map();
+app.use("/api/auth", (req, res, next) => {
+	if (req.method !== "POST" || !["/login", "/register"].includes(req.path)) return next();
+	const now = Date.now();
+	const key = req.ip || req.socket.remoteAddress || "unknown";
+	const attempt = authAttempts.get(key);
+	if (!attempt || now - attempt.startedAt > 15 * 60 * 1000) authAttempts.set(key, { startedAt: now, count: 1 });
+	else if (attempt.count >= 20) return res.status(429).json({ success: false, message: "Muitas tentativas. Tente novamente em alguns minutos." });
+	else attempt.count += 1;
+	if (authAttempts.size > 5000) for (const [ip, value] of authAttempts) if (now - value.startedAt > 15 * 60 * 1000) authAttempts.delete(ip);
+	next();
+});
+app.get("/health", (_q, s) => s.json({ ok: true }));
+app.use("/api", routes);
+app.use("/api", admin);
+app.use((_q, _s, next) => next(Object.assign(new Error("Rota não encontrada."), { status: 404 })));
+app.use(errorHandler);
+export default app;

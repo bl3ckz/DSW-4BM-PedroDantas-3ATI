@@ -1,0 +1,17 @@
+import { Router } from "express";
+import { authenticate, authorize } from "../middlewares/auth.js";
+import * as controller from "../controllers/indexController.js";
+const r = Router();
+r.post("/auth/register", controller.register);
+r.post("/auth/login", controller.login);
+r.get("/auth/me", authenticate, controller.currentUser);
+r.get("/books", authenticate, controller.listBooks);
+r.get("/books/:id", authenticate, controller.getBook);
+r.post("/books", authenticate, authorize("ADMIN"), controller.createBook);
+r.put("/books/:id", authenticate, authorize("ADMIN"), controller.updateBook);
+r.delete("/books/:id", authenticate, authorize("ADMIN"), controller.deleteBook);
+r.get("/loans", authenticate, controller.listLoans);
+r.get("/loans/:id", authenticate, controller.getLoan);
+r.post("/loans", authenticate, controller.createLoan);
+r.patch("/loans/:id/return", authenticate, controller.returnLoan);
+export default r;

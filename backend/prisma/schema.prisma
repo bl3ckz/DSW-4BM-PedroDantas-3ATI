@@ -1,0 +1,73 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum BookCopyStatus {
+  AVAILABLE
+  LOANED
+}
+
+enum LoanStatus {
+  ACTIVE
+  RETURNED
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(USER)
+  loans     Loan[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Book {
+  id              Int        @id @default(autoincrement())
+  title           String
+  author          String
+  isbn            String?    @unique
+  publisher       String?
+  publicationYear Int?
+  category        String
+  description     String?    @db.Text
+  copies          BookCopy[]
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+}
+
+model BookCopy {
+  id            Int            @id @default(autoincrement())
+  bookId        Int
+  book          Book           @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  inventoryCode String         @unique
+  status        BookCopyStatus @default(AVAILABLE)
+  loans         Loan[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model Loan {
+  id         Int        @id @default(autoincrement())
+  userId     Int
+  user       User       @relation(fields: [userId], references: [id])
+  bookCopyId Int
+  bookCopy   BookCopy   @relation(fields: [bookCopyId], references: [id])
+  loanDate   DateTime   @default(now())
+  dueDate    DateTime
+  returnDate DateTime?
+  status     LoanStatus @default(ACTIVE)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+}
