@@ -1,6 +1,6 @@
 # Biblioteca Digital
 
-Aplicação web full stack para consultar um catálogo, controlar exemplares físicos e registrar empréstimos e devoluções. O backend é uma API REST com Node.js, Express, Prisma ORM 7.10.0 e MySQL; a interface usa React e Tailwind CSS 4.3.0.
+Aplicação web full stack para consultar um catálogo, controlar exemplares físicos e registrar empréstimos e devoluções. O backend é uma API REST com Node.js, Express, Prisma ORM 7.10.0 e PostgreSQL; a interface usa React e Tailwind CSS 4.3.0.
 
 ## Funcionalidades
 
@@ -25,7 +25,7 @@ Aplicação web full stack para consultar um catálogo, controlar exemplares fí
 
 - Node.js 20.19.x, 22.12+ ou 24+ (faixas suportadas pelo Prisma 7.10).
 - npm.
-- Instância MySQL/MariaDB acessível pelo backend.
+- Projeto PostgreSQL no Supabase, acessível pelo backend por meio do Session pooler.
 
 ## Execução local no Windows
 
@@ -37,19 +37,18 @@ No terminal, a partir da pasta do projeto:
 Copy-Item backend/.env.example backend/.env
 ```
 
-Edite `backend/.env` e preencha as credenciais do seu banco, um `JWT_SECRET` aleatório e as credenciais do administrador inicial. Não versionar o arquivo `.env`.
-Crie antes um banco vazio chamado `biblioteca` no MySQL/MariaDB local (ou ajuste o nome na URL); as migrations criam as tabelas.
+Edite `backend/.env` com a URL do Session pooler do Supabase (porta 5432), o caminho absoluto para o certificado CA baixado do painel, um `JWT_SECRET` aleatório e as credenciais do administrador inicial. Não versione o arquivo `.env` nem o certificado.
 
 ```powershell
 cd backend
 npm ci
 npm run generate
-npm run migrate:dev
+npm run migrate
 npm run seed
 npm run dev
 ```
 
-A API fica em `http://localhost:3333`; verifique `/health` para confirmar que está ativa. Se a migration inicial já estiver registrada no banco, `migrate:dev -- --name init` não deve ser repetido; em um banco novo, a migration versionada também pode ser aplicada com `npm run migrate`.
+A API fica em `http://localhost:3333`; verifique `/health` para confirmar que está ativa. `npm run migrate` aplica somente migrations versionadas. Não execute `npm run migrate:dev`, `db push` ou `migrate reset` contra o banco de produção.
 
 ### 2. Configurar o frontend
 
@@ -85,8 +84,8 @@ Os testes do backend cobrem os validadores de dados. A regra de empréstimo deve
 | Variável | Obrigatória | Descrição |
 | --- | --- | --- |
 | `PORT` | não | Porta HTTP; padrão `3333`. |
-| `DATABASE_URL` | sim | URL MySQL, por exemplo `mysql://usuario:senha@host:3306/biblioteca`. Codifique caracteres especiais do usuário/senha como URL-encoding. |
-| `DATABASE_SSL` | não | Use `true` quando o provedor MySQL exigir TLS. |
+| `DATABASE_URL` | sim | URL do Session pooler Supabase, porta `5432`, com usuário `prisma.<PROJECT_REF>` e banco `postgres`. Codifique caracteres especiais da senha como URL-encoding. |
+| `DATABASE_CA_CERT_PATH` | sim | Caminho absoluto no servidor para o certificado CA do Supabase; o backend verifica o certificado TLS. |
 | `JWT_SECRET` | sim | Segredo aleatório e privado para assinar tokens JWT. |
 | `CORS_ORIGIN` | sim em produção | Origens autorizadas separadas por vírgula; em desenvolvimento, padrão `http://localhost:5173`. |
 | `ADMIN_EMAIL` | sim para executar o seed | E-mail do administrador inicial. |
@@ -137,11 +136,11 @@ Respostas seguem o formato `{ "success": true, "data": ... }`; erros incluem `su
 
 ### Banco de dados
 
-Crie um banco MySQL/MariaDB externo e obtenha a URL de conexão. Configure TLS se exigido pelo provedor. Faça backup antes de aplicar migrations em um banco que já contenha dados.
+Use o projeto PostgreSQL do Supabase e o usuário dedicado `prisma`. Configure `DATABASE_URL` com a URL do Session pooler (porta 5432) e `DATABASE_CA_CERT_PATH` com o caminho do CA disponibilizado no serviço. O frontend não se conecta ao banco.
 
 ### API no Render
 
-O arquivo `render.yaml` configura o serviço web. No Render, conecte o repositório, confirme o Blueprint e preencha os valores protegidos de `DATABASE_URL`, `JWT_SECRET`, `ADMIN_EMAIL` e `ADMIN_PASSWORD`. Configure `CORS_ORIGIN` com a origem final do frontend, sem barra final. O comando de inicialização executa migrations e atualiza/cria a conta administrativa antes de iniciar a API. Configure um banco MySQL externo compatível; não use `localhost` para um banco de produção.
+O arquivo `render.yaml` configura o serviço web. No Render, conecte o repositório, confirme o Blueprint e configure `DATABASE_URL`, `DATABASE_CA_CERT_PATH`, `JWT_SECRET`, `ADMIN_EMAIL` e `ADMIN_PASSWORD` como variáveis protegidas. Disponibilize o certificado CA ao serviço sem adicioná-lo ao Git. Configure `CORS_ORIGIN` com a origem final do frontend, sem barra final. O comando de inicialização executa `migrate deploy` e atualiza/cria a conta administrativa antes de iniciar a API.
 
 ### Frontend na Vercel
 

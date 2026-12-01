@@ -1,7 +1,15 @@
 import "dotenv/config";
-import { PrismaMariaDb } from "@prisma/adapter-mariadb";
+import { readFileSync } from "node:fs";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/client.js";
-const u = new URL(process.env.DATABASE_URL);
-const ssl = process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: true } : undefined;
-const adapter = new PrismaMariaDb({ host: u.hostname, port: Number(u.port || 3306), user: decodeURIComponent(u.username), password: decodeURIComponent(u.password), database: decodeURIComponent(u.pathname.slice(1)), ...(ssl ? { ssl } : {}) });
+
+const databaseUrl = process.env.DATABASE_URL;
+const caCertPath = process.env.DATABASE_CA_CERT_PATH;
+if (!databaseUrl) throw new Error("DATABASE_URL deve ser configurada.");
+if (!caCertPath) throw new Error("DATABASE_CA_CERT_PATH deve apontar para o certificado CA do PostgreSQL.");
+
+const adapter = new PrismaPg({
+	connectionString: databaseUrl,
+	ssl: { ca: readFileSync(caCertPath, "utf8"), rejectUnauthorized: true },
+});
 export const prisma = new PrismaClient({ adapter });
